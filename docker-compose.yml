@@ -1,0 +1,26 @@
+services:
+  video-downloader:
+    build: .
+    image: video-downloader:latest
+    container_name: video-downloader
+    restart: unless-stopped
+    # Published on 127.0.0.1 only: reachable from this machine, not the network.
+    # Put Caddy/nginx in front (with auth) or use a tunnel to expose it.
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    environment:
+      MAX_FILESIZE_MB: "${MAX_FILESIZE_MB:-2048}"
+      FILE_TTL_MINUTES: "${FILE_TTL_MINUTES:-60}"
+      MAX_CONCURRENT_DOWNLOADS: "${MAX_CONCURRENT_DOWNLOADS:-2}"
+      YTDLP_JS_RUNTIMES: "${YTDLP_JS_RUNTIMES:-auto}"
+      YTDLP_REMOTE_COMPONENTS: "${YTDLP_REMOTE_COMPONENTS:-}"
+      # COOKIES_FILE: /data/cookies.txt
+      # PROXY_URL: http://user:pass@proxy.example.com:3128
+    volumes:
+      - downloads:/data/downloads
+      # - ./cookies.txt:/data/cookies.txt:ro
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  downloads:

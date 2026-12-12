@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Downloader</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #131a23;
+    --panel-2: #1a2330;
+    --line: #253141;
+    --text: #e8eef6;
+    --muted: #8fa1b6;
+    --accent: #5b8cff;
+    --accent-2: #8a5cff;
+    --good: #35c48b;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  .hidden { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(1100px 520px at 50% -180px, #1b2a45 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 40px 20px 60px;
+  }
+  main { width: 100%; max-width: 680px; }
+  header { text-align: center; margin-bottom: 28px; }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 30px;
+    letter-spacing: -0.4px;
+    background: linear-gradient(92deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub { margin: 0; color: var(--muted); font-size: 15px; }
+  form {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    display: grid;
+    gap: 12px;
+  }
+  input, select, button { font: inherit; }
+  input[type="url"] {
+    width: 100%;
+    padding: 14px 15px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    outline: none;
+  }
+  input[type="url"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,140,255,.18); }
+  input::placeholder { color: #5d6f85; }
+  .row { display: flex; gap: 10px; }
+  select {
+    flex: 1 1 45%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    appearance: none;
+    cursor: pointer;
+  }
+  button {
+    flex: 1 1 55%;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(92deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .55; cursor: default; }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; margin: 16px 0 0; }
+  .card {
+    margin-top: 22px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .card.hidden { display: none; }
+  .meta { display: flex; gap: 14px; align-items: flex-start; }  .thumb {
+    width: 132px;
+    height: 74px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--panel-2);
+    flex: 0 0 auto;
+  }
+  .thumb.hidden { display: none; }
+  .meta-text { min-width: 0; }
+  .title { font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+  .byline { margin: 0; color: var(--muted); font-size: 13px; }
+  .bar {
+    height: 8px;
+    border-radius: 99px;
+    background: var(--panel-2);
+    overflow: hidden;
+    margin: 16px 0 8px;
+  }
+  .bar > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 99px;
+    background: linear-gradient(92deg, var(--accent), var(--accent-2));
+    transition: width .25s ease;
+  }
+  .status { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+  .status .stage { color: var(--text); }
+  .done { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
+  .done .size { color: var(--muted); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+  .save {
+    display: inline-block;
+    padding: 11px 18px;
+    border-radius: 10px;
+    background: var(--good);
+    color: #06231a;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .error {
+    margin-top: 14px;
+    border: 1px solid rgba(255,107,107,.35);
+    background: rgba(255,107,107,.09);
+    color: #ffd7d7;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 14px;
+  }
+  .error strong { color: #fff; }
+  details { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  details pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+  footer { margin-top: 26px; text-align: center; color: #55677d; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Video Downloader</h1>
+    <p class="sub">Paste a link, pick a quality, get the file. Runs on your own machine.</p>
+  </header>
+
+  <form id="form" autocomplete="off">
+    <input id="url" type="url" name="url" required spellcheck="false"
+           placeholder="https://www.youtube.com/watch?v=...">
+    <div class="row">
+      <select id="quality" name="quality" aria-label="Quality">
+        {% for key, item in qualities.items() %}
+        <option value="{{ key }}"{% if key == 'best' %} selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
+      <button id="go" type="submit">Download</button>
+    </div>
+  </form>
+
+  <section id="card" class="card hidden" aria-live="polite">
+    <div class="meta">
+      <img id="thumb" class="thumb hidden" alt="">
+      <div class="meta-text">
+        <p id="title" class="title">Starting…</p>
+        <p id="byline" class="byline"></p>
+      </div>
+    </div>
+    <div class="bar"><span id="fill"></span></div>
+    <div class="status">
+      <span id="stage" class="stage">Queued</span>
+      <span id="stats"></span>
+    </div>
+    <div id="done" class="done hidden">
+      <span id="size" class="size"></span>
+      <a id="save" class="save" href="#">Save file</a>
+    </div>
+    <div id="error" class="error hidden">
+      <strong>Could not download that video.</strong>
+      <div id="error-text"></div>
+      <details>
+        <summary>Technical detail</summary>
+        <pre id="detail"></pre>
+      </details>
+    </div>
+  </section>
+
+  <p class="hint">
+    Up to {{ max_size }} MB per video · {{ max_concurrent }} download(s) at a time ·
+    files are deleted after {{ ttl }} minutes
+  </p>
+
+  <footer>Powered by yt-dlp. Download only what you have the right to download.</footer>
+</main>
+
+<script>
+  const form = document.getElementById('form');
+  const urlInput = document.getElementById('url');
+  const qualitySelect = document.getElementById('quality');
+  const goButton = document.getElementById('go');
+  const card = document.getElementById('card');
+  const thumb = document.getElementById('thumb');
+  const titleEl = document.getElementById('title');
+  const bylineEl = document.getElementById('byline');
+  const fill = document.getElementById('fill');
+  const stageEl = document.getElementById('stage');
+  const statsEl = document.getElementById('stats');
+  const doneEl = document.getElementById('done');
+  const sizeEl = document.getElementById('size');
+  const saveEl = document.getElementById('save');
+  const errorEl = document.getElementById('error');
+  const errorTextEl = document.getElementById('error-text');
+  const detailEl = document.getElementById('detail');
+
+  let timer = null;
+
+  function bytes(n) {
+    if (!n) return '';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let value = n;
+    let i = 0;
+    while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+    return (i === 0 ? value.toFixed(0) : value.toFixed(1)) + ' ' + units[i];
+  }
+
+  function duration(seconds) {
+    if (!seconds) return '';
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  function resetCard() {
+    card.classList.remove('hidden');
+    doneEl.classList.add('hidden');
+    errorEl.classList.add('hidden');
+    thumb.classList.add('hidden');
+    titleEl.textContent = 'Starting…';
+    bylineEl.textContent = '';
+    fill.style.width = '0%';
+    stageEl.textContent = 'Queued';
+    statsEl.textContent = '';
+  }
+
+  function render(job) {
+    if (job.title) titleEl.textContent = job.title;
+    const bits = [];
+    if (job.uploader) bits.push(job.uploader);
+    if (job.duration) bits.push(duration(job.duration));
+    bits.push(job.quality_label);
+    bylineEl.textContent = bits.join(' · ');
+
+    if (job.thumbnail) {
+      thumb.src = job.thumbnail;
+      thumb.classList.remove('hidden');
+    }
+    fill.style.width = Math.max(2, Math.min(100, job.percent)) + '%';
+    stageEl.textContent = job.stage || 'Working';
+
+    if (job.status === 'done') {
+      statsEl.textContent = '100%';
+      fill.style.width = '100%';
+      doneEl.classList.remove('hidden');
+      sizeEl.textContent = bytes(job.filesize) + ' · ' + job.filename;
+      saveEl.href = '/api/jobs/' + job.id + '/file';
+      saveEl.setAttribute('download', job.filename || 'video');
+    } else {
+      const parts = [];
+      if (job.percent) parts.push(job.percent.toFixed(0) + '%');
+      if (job.speed) parts.push(job.speed);
+      if (job.eta) parts.push(job.eta);
+      statsEl.textContent = parts.join(' · ');
+    }
+
+    if (job.status === 'error') {
+      errorEl.classList.remove('hidden');
+      errorTextEl.textContent = job.error || 'The download failed.';
+      detailEl.textContent = job.detail || '(no extra detail)';
+    }
+  }
+
+  async function poll(id) {
+    try {
+      const res = await fetch('/api/jobs/' + id, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        errorEl.classList.remove('hidden');
+        errorTextEl.textContent = data.error || 'That download disappeared from the server.';
+        return;
+      }
+      render(data.job);
+      if (data.job.status === 'queued' || data.job.status === 'running') {
+        timer = setTimeout(() => poll(id), 700);
+      }
+    } catch (err) {
+      timer = setTimeout(() => poll(id), 2000);
+    }
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (timer) { clearTimeout(timer); timer = null; }
+    resetCard();
+    goButton.disabled = true;
+    goButton.textContent = 'Starting…';
+    try {
+      const res = await fetch('/api/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: urlInput.value.trim(), quality: qualitySelect.value })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        errorEl.classList.remove('hidden');
+        errorTextEl.textContent = data.error || 'Could not start the download.';
+        detailEl.textContent = '';
+        return;
+      }
+      render(data.job);
+      poll(data.job.id);
+    } catch (err) {
+      errorEl.classList.remove('hidden');
+      errorTextEl.textContent = 'Could not reach the server. Is it still running?';
+      detailEl.textContent = String(err);
+    } finally {
+      goButton.disabled = false;
+      goButton.textContent = 'Download';
+    }
+  });
+</script>
+</body>
+</html>
